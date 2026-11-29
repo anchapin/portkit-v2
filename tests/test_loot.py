@@ -265,6 +265,88 @@ def test_a_copy_function_in_one_pool_and_another_refusal_elsewhere_stays_loot(tm
     assert result.unhandled[0].kind == "loot"
 
 
+def test_a_copy_function_with_a_condition_of_its_own_is_loot_copy_name(tmp_path):
+    """A copy Java applies only under a condition of its own is refused for
+    the copy too: Bedrock has no loot function that copies the block's name
+    onto a drop, whatever the condition says (#299)."""
+    entry = {
+        "type": "minecraft:item",
+        "name": "examplemod:steel_block",
+        "functions": [{
+            "function": "minecraft:copy_name",
+            "source": "block_entity",
+            "conditions": [{"condition": "minecraft:survives_explosion"}],
+        }],
+    }
+    result = loot.convert(build(tmp_path, {"steel_block": pool(entry, SURVIVES)}))
+    assert result.files == {}
+    assert len(result.unhandled) == 1
+    residue = result.unhandled[0]
+    assert residue.kind == loot.LOOT_COPY_NAME
+    # The reason states the copy (the data is dropped, not approximated) and
+    # the condition Java applies it under.
+    assert "minecraft:copy_name" in residue.reason
+    assert "minecraft:survives_explosion" in residue.reason
+
+
+def test_a_pool_copy_function_with_a_condition_of_its_own_is_loot_copy_name(tmp_path):
+    """The same holds for a copy function on the pool rather than the entry."""
+    table = pool(ITEM, SURVIVES, functions=[{
+        "function": "minecraft:copy_name",
+        "source": "block_entity",
+        "conditions": [{"condition": "minecraft:survives_explosion"}],
+    }])
+    result = loot.convert(build(tmp_path, {"steel_block": table}))
+    assert result.files == {}
+    assert len(result.unhandled) == 1
+    assert result.unhandled[0].kind == loot.LOOT_COPY_NAME
+
+
+@pytest.mark.parametrize("function,kind", [
+    ("minecraft:copy_name", loot.LOOT_COPY_NAME),
+    ("minecraft:copy_components", loot.LOOT_COPY_COMPONENTS),
+    ("minecraft:copy_nbt", loot.LOOT_COPY_NBT),
+])
+def test_a_conditional_copy_function_is_claimed_by_its_own_kind(tmp_path, function, kind):
+    """Each copy function is claimed by the explained kind of its own, the
+    condition on it or not (#299)."""
+    entry = {
+        "type": "minecraft:item",
+        "name": "examplemod:steel_block",
+        "functions": [{
+            "function": function,
+            "source": "block_entity",
+            "conditions": [{"condition": "minecraft:survives_explosion"}],
+        }],
+    }
+    result = loot.convert(build(tmp_path, {"steel_block": pool(entry, SURVIVES)}))
+    assert result.files == {}
+    assert len(result.unhandled) == 1
+    residue = result.unhandled[0]
+    assert residue.kind == kind
+    assert function in residue.reason
+
+
+def test_a_conditional_copy_function_and_another_refusal_stays_loot(tmp_path):
+    """A table refused for another reason keeps that refusal: the copy is
+    not the only reason, so the table is not claimed by the copy kind."""
+    entry = {
+        "type": "minecraft:item",
+        "name": "examplemod:steel_ore",
+        "functions": [{
+            "function": "minecraft:copy_name",
+            "source": "block_entity",
+            "conditions": [{"condition": "minecraft:survives_explosion"}],
+        }],
+    }
+    table = pool(entry, SURVIVES, functions=[{
+        "function": "minecraft:apply_bonus", "enchantment": "minecraft:fortune"}])
+    result = loot.convert(build(tmp_path, {"steel_ore": table}))
+    assert result.files == {}
+    assert len(result.unhandled) == 1
+    assert result.unhandled[0].kind == "loot"
+
+
 def test_a_convertible_table_keeps_its_exact_output_bytes(tmp_path):
     result = loot.convert(build(tmp_path, {"steel_block": pool(ITEM, SURVIVES)}))
     table = result.files["loot_tables/blocks/steel_block.json"]

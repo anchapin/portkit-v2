@@ -26,6 +26,9 @@ A table that asks the drop to copy the block's entity data has no Bedrock
 form either: Bedrock's loot functions carry no block entity data onto a
 drop, so such a table is refused and claimed as the explained
 loot_copy_nbt kind, the copy_nbt sub-reason counted on its own (#299).
+A copy Java applies only under a condition of its own is refused the same
+way: the copy has no Bedrock form whatever the condition says, so the
+copied data is dropped with the reason stated, never approximated.
 """
 from __future__ import annotations
 
@@ -1079,8 +1082,14 @@ def _plain_function(function: dict, where: str, block: str | None = None,
         # would be dropped and the function applied to every drop.
         conditions = ", ".join(_condition_phrases(function.get("conditions")))
         if fname not in _PLAIN_CONDITIONAL:
+            # A copy function has no Bedrock form at all, so the copy is why
+            # the table can't convert, whatever condition Java applies it
+            # under (#299): its identity travels with the refusal, so the
+            # table is filed as the explained copy kind and the copied data
+            # is dropped with the reason stated, never approximated.
             raise _Refused(f"{where} has a {fname} that applies only when {conditions}, "
-                           "which isn't translated here")
+                           "which isn't translated here",
+                           fname if fname in _COPY_FUNCTIONS else None)
         wanted, why = _function_guard(function, block, states)
         if wanted is None:
             raise _Refused(f"{where} has a {fname} that applies only when {conditions}, "
@@ -1415,6 +1424,19 @@ def convert_table(data: dict, block: str | None = None,
         if function.get("conditions"):
             wanted, why = _function_guard(function, block, states)
             if wanted is None:
+                fname = function.get("function")
+                if fname in _COPY_FUNCTIONS:
+                    # A copy function has no Bedrock form at all, so the copy
+                    # is why the table can't convert, whatever condition Java
+                    # applies it under (#299): its identity travels with the
+                    # refusal, so the table is filed as the explained copy
+                    # kind and the copied data is dropped with the reason
+                    # stated, never approximated.
+                    _record_refusal(refused_functions, _Refused(why, fname))
+                    phrases = ", ".join(_condition_phrases(function.get("conditions")))
+                    return None, (f"{_copy_refusal_reason({fname})}, and Java applies the copy "
+                                   f"only when {phrases}, a condition Bedrock's loot tables don't "
+                                   f"translate on a function")
                 return None, why
         guarded.append((function, wanted))
 
@@ -1800,7 +1822,12 @@ def convert(mod: SourceMod, context: LoadContext | None = None, deferred: list |
                             kind = LOOT_COPY_NBT
                         else:
                             kind = LOOT_COPY
-                        reason = _copy_refusal_reason(copy_names)
+                        stated = _copy_refusal_reason(copy_names)
+                        # A refusal that already states the copy (a copy
+                        # function Java applies only under a condition
+                        # Bedrock can't test) keeps the detail it adds; the
+                        # plain copy refusals are stated the one way.
+                        reason = reason if (reason or "").startswith(stated) else stated
                 if kind == "loot" and refused_states:
                     if _state_only_convertible(data, block_id, states, java_values, block_path,
                                                blocks or {}, tiers, obtainable):

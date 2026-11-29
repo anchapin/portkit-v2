@@ -108,19 +108,20 @@ SKIP_KINDS = {
     "conditional_loot_table": ("Java doesn't load this loot table with only this mod (or whether it "
                                "does can't be decided), so converting it would ship content the mod doesn't have"),
     "loot_copy": ("the table asks the drop to copy the block's custom name, block entity data or components, "
-                  "and Bedrock has no loot function that carries them; no session can make the copy, and the "
-                  "reason names each copy function"),
+                  "and Bedrock has no loot function that carries them, so the copied data is dropped; no "
+                  "session can make the copy, and the reason names each copy function"),
     "loot_copy_name": ("the table asks the drop to copy the block's custom name, and Bedrock's loot functions "
                        "carry no name onto a drop (a Bedrock drop is named by its own item file, not by the block "
-                       "it came from); no session can make the copy, and the reason names the copy function"),
+                       "it came from), so the copied name is dropped; no session can make the copy, and the "
+                       "reason names the copy function"),
     "loot_copy_components": ("the table asks the drop to copy the block's components, and Bedrock's loot "
                              "functions carry no component onto a drop (a Bedrock item's components are fixed "
-                             "per item type in its own item file), so the copy cannot be made; no session can "
-                             "make it, and the reason names the copy function"),
+                             "per item type in its own item file), so the copied components are dropped and the "
+                             "copy cannot be made; no session can make it, and the reason names the copy function"),
     "loot_copy_nbt": ("the table asks the drop to copy the block's entity data, and Bedrock's loot functions "
                       "carry no block entity data onto a drop (a Bedrock item's data is fixed per item type in "
-                      "its own item file), so the copy cannot be made; no session can make it, and the reason "
-                      "names the copy function"),
+                      "its own item file), so the copied data is dropped and the copy cannot be made; no "
+                      "session can make it, and the reason names the copy function"),
     "loot_state": ("the drop depends on the block's state (which state the block is in when it is broken), "
                    "and Bedrock's loot tables have no condition that reads the block's state, so the drop "
                    "cannot be carried; the reason names the state the drop depends on"),
